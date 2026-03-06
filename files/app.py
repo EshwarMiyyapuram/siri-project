@@ -1,788 +1,847 @@
 """
 Smart Medicine Reminder & Health Tracker
-A modern, visually stunning Streamlit web application for health monitoring.
+Premium dark glassmorphism UI — bioluminescent health aesthetic.
 """
 
 import streamlit as st
 import pandas as pd
 import sqlite3
 import matplotlib.pyplot as plt
-import matplotlib.patches as mpatches
 from datetime import datetime, date
-import os
 
 # ─────────────────────────────────────────────
-# PAGE CONFIG  (must be the very first st call)
+# PAGE CONFIG
 # ─────────────────────────────────────────────
 st.set_page_config(
-    page_title="Smart Medicine Reminder & Health Tracker",
+    page_title="MedTrack Pro · Health Dashboard",
     page_icon="💊",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
 # ─────────────────────────────────────────────
-# CUSTOM CSS  – soft healthcare palette
+# PREMIUM CSS — Dark Glass + Bioluminescent
 # ─────────────────────────────────────────────
-st.markdown(
-    """
-    <style>
-    /* ── Google Font ── */
-    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Serif+Display&display=swap');
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,700;1,400&display=swap');
 
-    /* ── Root tokens ── */
-    :root {
-        --teal:      #0d9488;
-        --teal-lt:   #ccfbf1;
-        --teal-mid:  #14b8a6;
-        --blue:      #3b82f6;
-        --blue-lt:   #dbeafe;
-        --green:     #22c55e;
-        --green-lt:  #dcfce7;
-        --rose:      #f43f5e;
-        --rose-lt:   #ffe4e6;
-        --amber:     #f59e0b;
-        --amber-lt:  #fef3c7;
-        --slate:     #475569;
-        --slate-lt:  #f1f5f9;
-        --white:     #ffffff;
-        --card-r:    16px;
-        --shadow:    0 4px 24px rgba(13,148,136,.10);
-    }
+:root {
+  --cyan:      #00e5ff;
+  --cyan-dim:  rgba(0,229,255,.13);
+  --cyan-glow: rgba(0,229,255,.3);
+  --mint:      #00ffa3;
+  --mint-dim:  rgba(0,255,163,.12);
+  --rose:      #ff4d8d;
+  --rose-dim:  rgba(255,77,141,.13);
+  --amber:     #ffb300;
+  --amber-dim: rgba(255,179,0,.13);
+  --violet:    #b388ff;
+  --bg-deep:   #060d14;
+  --bg-mid:    #0a1628;
+  --bg-card:   rgba(255,255,255,.04);
+  --border:    rgba(255,255,255,.07);
+  --border-hi: rgba(0,229,255,.28);
+  --text-hi:   #f0f9ff;
+  --text-mid:  #94a3b8;
+  --text-lo:   #334155;
+  --r-xl: 24px; --r-lg: 16px; --r-md: 12px;
+}
 
-    /* ── Global ── */
-    html, body, [class*="css"] {
-        font-family: 'DM Sans', sans-serif;
-        background: #f0fdfa;
-    }
+html, body, [class*="css"], .stApp {
+  font-family: 'Outfit', sans-serif !important;
+  background: var(--bg-deep) !important;
+  color: var(--text-hi) !important;
+}
 
-    /* ── Sidebar ── */
-    section[data-testid="stSidebar"] {
-        background: linear-gradient(175deg, #0f766e 0%, #0d9488 55%, #14b8a6 100%);
-        border-right: none;
-    }
-    section[data-testid="stSidebar"] * { color: #fff !important; }
-    section[data-testid="stSidebar"] .stRadio label {
-        font-size: 1rem;
-        font-weight: 500;
-        padding: 0.5rem 0.8rem;
-        border-radius: 10px;
-        transition: background .2s;
-    }
-    section[data-testid="stSidebar"] .stRadio label:hover {
-        background: rgba(255,255,255,.18);
-    }
+/* Ambient glow background */
+.stApp::before {
+  content: '';
+  position: fixed; inset: 0;
+  background:
+    radial-gradient(ellipse 70% 45% at 15% 8%,  rgba(0,229,255,.07) 0%, transparent 60%),
+    radial-gradient(ellipse 55% 40% at 85% 85%, rgba(0,255,163,.05) 0%, transparent 55%),
+    radial-gradient(ellipse 50% 50% at 50% 50%, rgba(179,136,255,.03) 0%, transparent 60%);
+  pointer-events: none; z-index: 0;
+}
 
-    /* ── Hero title ── */
-    .hero-title {
-        font-family: 'DM Serif Display', serif;
-        font-size: 2.8rem;
-        color: var(--teal);
-        margin-bottom: .25rem;
-        line-height: 1.15;
-    }
-    .hero-sub {
-        font-size: 1.1rem;
-        color: var(--slate);
-        margin-bottom: 2rem;
-    }
+/* ── SIDEBAR ── */
+section[data-testid="stSidebar"] {
+  background: linear-gradient(175deg, #070e1a 0%, #091424 100%) !important;
+  border-right: 1px solid var(--border) !important;
+}
+section[data-testid="stSidebar"] * { color: var(--text-hi) !important; }
+section[data-testid="stSidebar"] .stRadio label {
+  font-size: .93rem !important; font-weight: 500 !important;
+  padding: .6rem 1rem !important; border-radius: var(--r-md) !important;
+  color: var(--text-mid) !important; transition: all .2s !important;
+  border: 1px solid transparent !important; cursor: pointer !important;
+}
+section[data-testid="stSidebar"] .stRadio label:hover {
+  background: var(--cyan-dim) !important; color: var(--cyan) !important;
+  border-color: var(--border-hi) !important;
+}
 
-    /* ── Card ── */
-    .card {
-        background: var(--white);
-        border-radius: var(--card-r);
-        padding: 1.5rem 1.75rem;
-        box-shadow: var(--shadow);
-        margin-bottom: 1.25rem;
-        border-left: 4px solid var(--teal);
-    }
-    .card-title {
-        font-size: 1.1rem;
-        font-weight: 600;
-        color: var(--teal);
-        margin-bottom: 1rem;
-    }
+/* ── GLASS CARD ── */
+.glass-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  padding: 1.75rem 2rem;
+  margin-bottom: 1.25rem;
+  position: relative; overflow: hidden;
+  transition: border-color .25s, box-shadow .25s;
+}
+.glass-card::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,.025) 0%, transparent 55%);
+  pointer-events: none;
+}
+.glass-card:hover { border-color: rgba(0,229,255,.18); box-shadow: 0 0 40px rgba(0,229,255,.05), 0 8px 32px rgba(0,0,0,.35); }
+.glass-card.ac-cyan   { border-color: rgba(0,229,255,.22);  box-shadow: 0 0 28px rgba(0,229,255,.05); }
+.glass-card.ac-mint   { border-color: rgba(0,255,163,.22);  box-shadow: 0 0 28px rgba(0,255,163,.05); }
+.glass-card.ac-rose   { border-color: rgba(255,77,141,.22); box-shadow: 0 0 28px rgba(255,77,141,.05); }
+.glass-card.ac-amber  { border-color: rgba(255,179,0,.22);  box-shadow: 0 0 28px rgba(255,179,0,.05); }
 
-    /* ── Stat badge ── */
-    .stat-badge {
-        display: inline-block;
-        padding: .25rem .75rem;
-        border-radius: 999px;
-        font-size: .82rem;
-        font-weight: 600;
-    }
-    .badge-green  { background: var(--green-lt);  color: #166534; }
-    .badge-amber  { background: var(--amber-lt);  color: #92400e; }
-    .badge-rose   { background: var(--rose-lt);   color: #9f1239; }
-    .badge-blue   { background: var(--blue-lt);   color: #1e40af; }
-    .badge-teal   { background: var(--teal-lt);   color: #115e59; }
+.card-label { font-size:.68rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--text-lo); margin-bottom:.5rem; }
+.card-title { font-size:1.05rem; font-weight:600; color:var(--text-hi); margin-bottom:1rem; }
 
-    /* ── Section header ── */
-    .section-header {
-        font-family: 'DM Serif Display', serif;
-        font-size: 1.6rem;
-        color: var(--teal);
-        border-bottom: 2px solid var(--teal-lt);
-        padding-bottom: .4rem;
-        margin-bottom: 1.25rem;
-    }
+/* ── HERO ── */
+.hero-banner {
+  background: linear-gradient(130deg, #091e35 0%, #071220 55%, #091828 100%);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  padding: 2.5rem 2.75rem;
+  margin-bottom: 2rem;
+  position: relative; overflow: hidden;
+}
+.hero-banner::before {
+  content: '';
+  position: absolute; top: -55%; right: -5%;
+  width: 480px; height: 480px;
+  background: radial-gradient(circle, rgba(0,229,255,.11) 0%, transparent 65%);
+  pointer-events: none;
+}
+.hero-banner::after {
+  content: '';
+  position: absolute; bottom: -45%; left: 25%;
+  width: 280px; height: 280px;
+  background: radial-gradient(circle, rgba(0,255,163,.06) 0%, transparent 65%);
+  pointer-events: none;
+}
+.hero-eyebrow { font-size:.7rem; font-weight:700; letter-spacing:.18em; text-transform:uppercase; color:var(--cyan); margin-bottom:.7rem; }
+.hero-title { font-family:'Playfair Display',serif; font-size:2.5rem; font-weight:700; color:var(--text-hi); line-height:1.15; margin-bottom:.7rem; }
+.hero-title em { color:var(--cyan); font-style:italic; }
+.hero-sub { font-size:.97rem; color:var(--text-mid); max-width:520px; line-height:1.65; }
 
-    /* ── Welcome strip ── */
-    .welcome-strip {
-        background: linear-gradient(135deg, #0d9488 0%, #3b82f6 100%);
-        border-radius: 20px;
-        padding: 2rem 2.5rem;
-        color: #fff;
-        margin-bottom: 2rem;
-    }
-    .welcome-strip h2 { margin: 0 0 .4rem; font-size: 1.7rem; }
-    .welcome-strip p  { margin: 0; opacity: .88; font-size: 1rem; }
+/* ── STAT STRIP ── */
+.stat-strip { display:grid; grid-template-columns:repeat(4,1fr); gap:1rem; margin-bottom:1.75rem; }
+.stat-tile {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 1.2rem 1.4rem;
+  position: relative; overflow: hidden;
+  transition: transform .2s, box-shadow .2s;
+}
+.stat-tile:hover { transform: translateY(-3px); box-shadow: 0 12px 36px rgba(0,0,0,.4); }
+.stat-tile::after { content:''; position:absolute; bottom:0; left:0; right:0; height:3px; border-radius:0 0 var(--r-lg) var(--r-lg); }
+.stat-tile.sc::after  { background: linear-gradient(90deg, var(--cyan), transparent); }
+.stat-tile.sm::after  { background: linear-gradient(90deg, var(--mint), transparent); }
+.stat-tile.sr::after  { background: linear-gradient(90deg, var(--rose), transparent); }
+.stat-tile.sa::after  { background: linear-gradient(90deg, var(--amber), transparent); }
+.stat-tile.sv::after  { background: linear-gradient(90deg, var(--violet), transparent); }
+.tile-icon  { font-size:1.5rem; margin-bottom:.5rem; display:block; }
+.tile-val   { font-size:1.9rem; font-weight:800; line-height:1.1; margin-bottom:.3rem; }
+.tile-label { font-size:.75rem; color:var(--text-mid); font-weight:500; letter-spacing:.03em; }
+.stat-tile.sc .tile-val { color:var(--cyan); }
+.stat-tile.sm .tile-val { color:var(--mint); }
+.stat-tile.sr .tile-val { color:var(--rose); }
+.stat-tile.sa .tile-val { color:var(--amber); }
+.stat-tile.sv .tile-val { color:var(--violet); }
 
-    /* ── Info pill ── */
-    .info-pill {
-        background: var(--teal-lt);
-        color: var(--teal);
-        border-radius: 10px;
-        padding: .6rem 1rem;
-        font-weight: 500;
-        font-size: .9rem;
-        display: inline-block;
-        margin: .25rem;
-    }
+/* ── SECTION HEADING ── */
+.s-eye  { font-size:.66rem; font-weight:700; letter-spacing:.16em; text-transform:uppercase; color:var(--cyan); margin-bottom:.3rem; }
+.s-head { font-family:'Playfair Display',serif; font-size:1.5rem; font-weight:700; color:var(--text-hi); margin-bottom:1.2rem; }
 
-    /* ── Dataframe ── */
-    .stDataFrame { border-radius: 12px; overflow: hidden; }
+/* ── PILL ── */
+.pill { display:inline-flex; align-items:center; padding:.28rem .8rem; border-radius:999px; font-size:.78rem; font-weight:600; }
+.p-c { background:var(--cyan-dim);  color:var(--cyan);  border:1px solid rgba(0,229,255,.2); }
+.p-m { background:var(--mint-dim);  color:var(--mint);  border:1px solid rgba(0,255,163,.2); }
+.p-r { background:var(--rose-dim);  color:var(--rose);  border:1px solid rgba(255,77,141,.2); }
+.p-a { background:var(--amber-dim); color:var(--amber); border:1px solid rgba(255,179,0,.2); }
+.p-v { background:rgba(179,136,255,.12); color:var(--violet); border:1px solid rgba(179,136,255,.2); }
 
-    /* ── Buttons ── */
-    .stButton > button {
-        background: linear-gradient(135deg, var(--teal), var(--blue));
-        color: #fff;
-        border: none;
-        border-radius: 10px;
-        padding: .55rem 1.4rem;
-        font-weight: 600;
-        font-size: .95rem;
-        transition: opacity .2s, transform .15s;
-    }
-    .stButton > button:hover { opacity: .88; transform: translateY(-1px); }
+/* ── MED ROW ── */
+.med-row {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:.7rem 1rem;
+  border-radius:var(--r-md);
+  background:rgba(255,255,255,.025);
+  border:1px solid var(--border);
+  margin-bottom:.45rem;
+  transition:all .2s;
+}
+.med-row:hover { background:rgba(0,229,255,.05); border-color:rgba(0,229,255,.15); }
+.med-name { font-weight:600; font-size:.92rem; color:var(--text-hi); }
+.med-sub  { font-size:.78rem; color:var(--text-mid); margin-top:.1rem; }
 
-    /* ── Input labels ── */
-    label { font-weight: 500 !important; color: var(--slate) !important; }
+/* ── ORB STATUS ── */
+.orb {
+  width:72px; height:72px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.6rem; margin:0 auto .8rem;
+  position:relative;
+}
+.orb::after {
+  content:''; position:absolute; inset:-6px;
+  border-radius:50%; border:2px solid;
+  opacity:.35;
+  animation: pulse 2.2s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100%{transform:scale(1);opacity:.35} 50%{transform:scale(1.12);opacity:.12} }
+.o-g  { background:rgba(0,255,163,.12); border:1px solid rgba(0,255,163,.3); }
+.o-g::after { border-color:var(--mint); }
+.o-w  { background:rgba(255,179,0,.12); border:1px solid rgba(255,179,0,.3); }
+.o-w::after { border-color:var(--amber); }
+.o-b  { background:rgba(255,77,141,.12); border:1px solid rgba(255,77,141,.3); }
+.o-b::after { border-color:var(--rose); }
 
-    /* ── Metrics override ── */
-    [data-testid="stMetric"] {
-        background: var(--white);
-        border-radius: 14px;
-        padding: 1rem 1.25rem;
-        box-shadow: var(--shadow);
-    }
-    [data-testid="stMetricLabel"] { color: var(--slate) !important; font-weight: 500; }
-    [data-testid="stMetricValue"] { color: var(--teal) !important; font-weight: 700; }
+/* ── TIP CARD ── */
+.tip-tile {
+  background:var(--bg-card); border:1px solid var(--border);
+  border-radius:var(--r-lg); padding:1.2rem .9rem; text-align:center;
+  transition:transform .2s, border-color .2s;
+}
+.tip-tile:hover { transform:translateY(-4px); border-color:rgba(0,229,255,.2); }
+.tip-tile .ti { font-size:1.8rem; margin-bottom:.5rem; }
+.tip-tile .tt { font-weight:700; font-size:.86rem; color:var(--text-hi); margin-bottom:.3rem; }
+.tip-tile .td { font-size:.75rem; color:var(--text-mid); line-height:1.55; }
 
-    /* ── Divider ── */
-    hr { border-color: var(--teal-lt); }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+/* ── DIVIDER ── */
+.dvd { height:1px; background:linear-gradient(90deg,transparent,var(--border),transparent); margin:1.5rem 0; }
+
+/* ── INPUT OVERRIDES ── */
+.stTextInput input, .stNumberInput input, .stDateInput input {
+  background:rgba(255,255,255,.04) !important;
+  border:1px solid var(--border) !important;
+  border-radius:var(--r-md) !important;
+  color:var(--text-hi) !important;
+  font-family:'Outfit',sans-serif !important;
+}
+.stTextInput input:focus, .stNumberInput input:focus {
+  border-color:var(--cyan) !important;
+  box-shadow:0 0 0 3px rgba(0,229,255,.1) !important;
+  outline:none !important;
+}
+label { color:var(--text-mid) !important; font-weight:500 !important; font-size:.86rem !important; }
+
+/* ── BUTTON ── */
+.stButton > button {
+  background:linear-gradient(135deg,#00b8d4,#0077a8) !important;
+  color:#fff !important; border:none !important;
+  border-radius:var(--r-md) !important;
+  padding:.55rem 1.5rem !important;
+  font-family:'Outfit',sans-serif !important;
+  font-weight:600 !important; font-size:.9rem !important;
+  letter-spacing:.03em !important;
+  box-shadow:0 4px 18px rgba(0,184,212,.25) !important;
+  transition:all .2s !important;
+}
+.stButton > button:hover {
+  transform:translateY(-2px) !important;
+  box-shadow:0 8px 28px rgba(0,184,212,.35) !important;
+  filter:brightness(1.08) !important;
+}
+
+/* ── METRICS ── */
+[data-testid="stMetric"] {
+  background:var(--bg-card) !important;
+  border:1px solid var(--border) !important;
+  border-radius:var(--r-lg) !important;
+  padding:1rem 1.25rem !important;
+}
+[data-testid="stMetricLabel"] { color:var(--text-mid) !important; font-size:.78rem !important; font-weight:500 !important; }
+[data-testid="stMetricValue"] { color:var(--cyan) !important; font-size:1.55rem !important; font-weight:700 !important; }
+
+/* ── DATAFRAME ── */
+.stDataFrame { border-radius:var(--r-lg) !important; border:1px solid var(--border) !important; overflow:hidden !important; }
+
+/* ── DOWNLOAD BUTTON ── */
+.stDownloadButton > button {
+  background:rgba(0,229,255,.07) !important;
+  color:var(--cyan) !important;
+  border:1px solid rgba(0,229,255,.22) !important;
+  box-shadow:none !important;
+}
+.stDownloadButton > button:hover { background:rgba(0,229,255,.14) !important; }
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar { width:5px; height:5px; }
+::-webkit-scrollbar-track { background:var(--bg-deep); }
+::-webkit-scrollbar-thumb { background:rgba(0,229,255,.18); border-radius:99px; }
+
+/* ── HIDE STREAMLIT CHROME ── */
+#MainMenu, footer, header { visibility:hidden !important; }
+
+/* select box dark */
+div[data-baseweb="select"] > div {
+  background:rgba(255,255,255,.04) !important;
+  border:1px solid var(--border) !important;
+  border-radius:var(--r-md) !important;
+  color:var(--text-hi) !important;
+}
+</style>
+""", unsafe_allow_html=True)
 
 # ─────────────────────────────────────────────
-# DATABASE  – SQLite helpers
+# DATABASE
 # ─────────────────────────────────────────────
 DB_PATH = "health_tracker.db"
 
-
-def get_connection():
-    """Return a SQLite connection."""
+def get_conn():
     return sqlite3.connect(DB_PATH, check_same_thread=False)
 
-
 def init_db():
-    """Create tables if they don't exist."""
-    conn = get_connection()
-    cur = conn.cursor()
+    conn = get_conn(); c = conn.cursor()
+    c.execute("""CREATE TABLE IF NOT EXISTS medicines (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL, dosage TEXT NOT NULL,
+        time TEXT NOT NULL, added_on TEXT NOT NULL)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS health_records (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        date TEXT NOT NULL, blood_pressure TEXT,
+        sugar_level REAL, heart_rate INTEGER)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS user_profile (
+        id INTEGER PRIMARY KEY, name TEXT, age INTEGER, weight REAL)""")
+    conn.commit(); conn.close()
 
-    cur.execute(
-        """
-        CREATE TABLE IF NOT EXISTS medicines (
-            id        INTEGER PRIMARY KEY AUTOINCREMENT,
-            name      TEXT    NOT NULL,
-            dosage    TEXT    NOT NULL,
-            time      TEXT    NOT NULL,
-            added_on  TEXT    NOT NULL
-        )
-        """
-    )
+def add_medicine(name, dosage, time_str):
+    conn = get_conn()
+    conn.execute("INSERT INTO medicines (name,dosage,time,added_on) VALUES (?,?,?,?)",
+                 (name, dosage, time_str, datetime.now().strftime("%Y-%m-%d")))
+    conn.commit(); conn.close()
 
-    cur.execute(
-        """
-        CREATE TABLE IF NOT EXISTS health_records (
-            id              INTEGER PRIMARY KEY AUTOINCREMENT,
-            date            TEXT NOT NULL,
-            blood_pressure  TEXT,
-            sugar_level     REAL,
-            heart_rate      INTEGER
-        )
-        """
-    )
-
-    cur.execute(
-        """
-        CREATE TABLE IF NOT EXISTS user_profile (
-            id     INTEGER PRIMARY KEY,
-            name   TEXT,
-            age    INTEGER,
-            weight REAL
-        )
-        """
-    )
-
-    conn.commit()
-    conn.close()
-
-
-# ── Medicine CRUD ──────────────────────────────
-def add_medicine(name: str, dosage: str, time_str: str) -> None:
-    conn = get_connection()
-    conn.execute(
-        "INSERT INTO medicines (name, dosage, time, added_on) VALUES (?, ?, ?, ?)",
-        (name, dosage, time_str, datetime.now().strftime("%Y-%m-%d")),
-    )
-    conn.commit()
-    conn.close()
-
-
-def get_medicines() -> pd.DataFrame:
-    conn = get_connection()
+def get_medicines():
+    conn = get_conn()
     df = pd.read_sql("SELECT * FROM medicines ORDER BY id DESC", conn)
-    conn.close()
-    return df
+    conn.close(); return df
 
+def delete_medicine(mid):
+    conn = get_conn()
+    conn.execute("DELETE FROM medicines WHERE id=?", (mid,))
+    conn.commit(); conn.close()
 
-def delete_medicine(med_id: int) -> None:
-    conn = get_connection()
-    conn.execute("DELETE FROM medicines WHERE id = ?", (med_id,))
-    conn.commit()
-    conn.close()
+def add_health_record(date_str, bp, sugar, hr):
+    conn = get_conn()
+    conn.execute("INSERT INTO health_records (date,blood_pressure,sugar_level,heart_rate) VALUES (?,?,?,?)",
+                 (date_str, bp, sugar, hr))
+    conn.commit(); conn.close()
 
-
-# ── Health records CRUD ───────────────────────
-def add_health_record(date_str: str, bp: str, sugar: float, hr: int) -> None:
-    conn = get_connection()
-    conn.execute(
-        "INSERT INTO health_records (date, blood_pressure, sugar_level, heart_rate) VALUES (?, ?, ?, ?)",
-        (date_str, bp, sugar, hr),
-    )
-    conn.commit()
-    conn.close()
-
-
-def get_health_records() -> pd.DataFrame:
-    conn = get_connection()
+def get_health_records():
+    conn = get_conn()
     df = pd.read_sql("SELECT * FROM health_records ORDER BY date DESC", conn)
-    conn.close()
-    return df
+    conn.close(); return df
 
-
-# ── User profile CRUD ─────────────────────────
-def save_profile(name: str, age: int, weight: float) -> None:
-    conn = get_connection()
+def save_profile(name, age, weight):
+    conn = get_conn()
     conn.execute("DELETE FROM user_profile")
-    conn.execute(
-        "INSERT INTO user_profile (id, name, age, weight) VALUES (1, ?, ?, ?)",
-        (name, age, weight),
-    )
-    conn.commit()
+    conn.execute("INSERT INTO user_profile (id,name,age,weight) VALUES (1,?,?,?)", (name, age, weight))
+    conn.commit(); conn.close()
+
+def load_profile():
+    conn = get_conn()
+    row = conn.execute("SELECT name,age,weight FROM user_profile WHERE id=1").fetchone()
     conn.close()
-
-
-def load_profile() -> dict:
-    conn = get_connection()
-    cur = conn.execute("SELECT name, age, weight FROM user_profile WHERE id = 1")
-    row = cur.fetchone()
-    conn.close()
-    if row:
-        return {"name": row[0], "age": row[1], "weight": row[2]}
-    return {"name": "", "age": 30, "weight": 70.0}
-
+    return {"name": row[0], "age": row[1], "weight": row[2]} if row else {"name":"","age":30,"weight":70.0}
 
 # ─────────────────────────────────────────────
-# CHART HELPERS  (matplotlib)
+# DARK CHARTS
 # ─────────────────────────────────────────────
-PALETTE = dict(bp="#14b8a6", sugar="#3b82f6", hr="#f43f5e")
+def dark_axes(fig, ax, title):
+    fig.patch.set_facecolor('#0a1628')
+    ax.set_facecolor('#060d14')
+    for s in ax.spines.values(): s.set_color('#1a2744')
+    ax.tick_params(colors='#475569', labelsize=7.5)
+    ax.set_title(title, color='#e2e8f0', fontsize=11.5,
+                 fontfamily='sans-serif', fontweight='600', pad=12)
+    ax.grid(axis='y', color='#0f1f33', linewidth=0.8, linestyle='--', alpha=.9)
+    ax.grid(axis='x', visible=False)
 
-
-def _base_fig(title: str, color: str):
-    fig, ax = plt.subplots(figsize=(6, 3))
-    fig.patch.set_facecolor("#f0fdfa")
-    ax.set_facecolor("#f8fffd")
-    ax.spines[["top", "right"]].set_visible(False)
-    ax.spines[["left", "bottom"]].set_color("#cbd5e1")
-    ax.tick_params(colors="#475569")
-    ax.set_title(title, fontsize=13, fontweight="bold", color="#0f766e", pad=10)
-    return fig, ax
-
-
-def chart_blood_pressure(df: pd.DataFrame):
-    fig, ax = _base_fig("🩺 Blood Pressure Trend", PALETTE["bp"])
+def chart_bp(df):
+    fig, ax = plt.subplots(figsize=(5.5, 2.85))
+    dark_axes(fig, ax, '🩺  Blood Pressure Trend')
     if df.empty:
-        ax.text(0.5, 0.5, "No data yet", ha="center", va="center", color="#94a3b8")
-        return fig
-    # Extract systolic from "120/80" format; skip rows that don't match
-    systolic, diastolic, dates = [], [], []
-    for _, row in df.iterrows():
+        ax.text(.5,.5,'No data yet',ha='center',va='center',color='#334155'); return fig
+    sys_v, dia_v, dates = [], [], []
+    for _, r in df.iterrows():
         try:
-            s, d = map(int, str(row["blood_pressure"]).split("/"))
-            systolic.append(s)
-            diastolic.append(d)
-            dates.append(row["date"])
-        except Exception:
-            pass
+            s, d = map(int, str(r['blood_pressure']).split('/'))
+            sys_v.append(s); dia_v.append(d); dates.append(r['date'])
+        except: pass
     if not dates:
-        ax.text(0.5, 0.5, "No valid BP data", ha="center", va="center", color="#94a3b8")
-        return fig
-    ax.plot(dates, systolic, marker="o", color=PALETTE["bp"], lw=2.5, label="Systolic")
-    ax.plot(dates, diastolic, marker="s", color="#0d9488", lw=2, linestyle="--", label="Diastolic")
-    ax.fill_between(dates, systolic, diastolic, alpha=0.08, color=PALETTE["bp"])
-    ax.legend(fontsize=9)
-    plt.xticks(rotation=30, ha="right", fontsize=8)
-    plt.tight_layout()
-    return fig
+        ax.text(.5,.5,'No valid BP data',ha='center',va='center',color='#334155'); return fig
+    ax.fill_between(dates, sys_v, dia_v, alpha=.08, color='#00e5ff')
+    ax.plot(dates, sys_v, 'o-', color='#00e5ff', lw=2, ms=4.5, label='Systolic', zorder=3)
+    ax.plot(dates, dia_v, 's--', color='#00ffa3', lw=1.6, ms=3.5, label='Diastolic', zorder=3)
+    ax.legend(fontsize=8, facecolor='#0a1628', labelcolor='#94a3b8', edgecolor='#1a2744')
+    plt.xticks(rotation=28, ha='right', fontsize=7)
+    plt.tight_layout(pad=1.4); return fig
 
+def chart_sugar(df):
+    fig, ax = plt.subplots(figsize=(5.5, 2.85))
+    dark_axes(fig, ax, '🩸  Sugar Level (mg/dL)')
+    valid = df.dropna(subset=['sugar_level']) if not df.empty else df
+    if valid.empty:
+        ax.text(.5,.5,'No data yet',ha='center',va='center',color='#334155'); return fig
+    ax.fill_between(valid['date'], valid['sugar_level'], alpha=.1, color='#b388ff')
+    ax.plot(valid['date'], valid['sugar_level'], 'o-', color='#b388ff', lw=2, ms=4.5, zorder=3)
+    ax.axhline(140, color='#ffb300', lw=1.2, ls='--', alpha=.65, label='High (140)')
+    ax.axhline(70,  color='#00ffa3', lw=1.2, ls='--', alpha=.65, label='Low (70)')
+    ax.legend(fontsize=8, facecolor='#0a1628', labelcolor='#94a3b8', edgecolor='#1a2744')
+    plt.xticks(rotation=28, ha='right', fontsize=7)
+    plt.tight_layout(pad=1.4); return fig
 
-def chart_sugar(df: pd.DataFrame):
-    fig, ax = _base_fig("🩸 Sugar Level Trend (mg/dL)", PALETTE["sugar"])
-    if df.empty or df["sugar_level"].isna().all():
-        ax.text(0.5, 0.5, "No data yet", ha="center", va="center", color="#94a3b8")
-        return fig
-    valid = df.dropna(subset=["sugar_level"])
-    ax.plot(valid["date"], valid["sugar_level"], marker="o", color=PALETTE["sugar"], lw=2.5)
-    ax.fill_between(valid["date"], valid["sugar_level"], alpha=0.12, color=PALETTE["sugar"])
-    ax.axhline(140, color="#f59e0b", lw=1.5, linestyle="--", label="High threshold (140)")
-    ax.legend(fontsize=9)
-    plt.xticks(rotation=30, ha="right", fontsize=8)
-    plt.tight_layout()
-    return fig
-
-
-def chart_heart_rate(df: pd.DataFrame):
-    fig, ax = _base_fig("❤️ Heart Rate Trend (BPM)", PALETTE["hr"])
-    if df.empty or df["heart_rate"].isna().all():
-        ax.text(0.5, 0.5, "No data yet", ha="center", va="center", color="#94a3b8")
-        return fig
-    valid = df.dropna(subset=["heart_rate"])
-    ax.plot(valid["date"], valid["heart_rate"], marker="o", color=PALETTE["hr"], lw=2.5)
-    ax.fill_between(valid["date"], valid["heart_rate"], alpha=0.10, color=PALETTE["hr"])
-    ax.axhspan(60, 100, alpha=0.06, color="#22c55e", label="Normal range (60–100)")
-    ax.legend(fontsize=9)
-    plt.xticks(rotation=30, ha="right", fontsize=8)
-    plt.tight_layout()
-    return fig
-
+def chart_hr(df):
+    fig, ax = plt.subplots(figsize=(5.5, 2.85))
+    dark_axes(fig, ax, '❤️  Heart Rate (BPM)')
+    valid = df.dropna(subset=['heart_rate']) if not df.empty else df
+    if valid.empty:
+        ax.text(.5,.5,'No data yet',ha='center',va='center',color='#334155'); return fig
+    ax.axhspan(60, 100, alpha=.045, color='#00ffa3')
+    ax.fill_between(valid['date'], valid['heart_rate'], alpha=.1, color='#ff4d8d')
+    ax.plot(valid['date'], valid['heart_rate'], 'o-', color='#ff4d8d', lw=2, ms=4.5, zorder=3)
+    ax.axhline(60,  color='#00ffa3', lw=1, ls='--', alpha=.45)
+    ax.axhline(100, color='#00ffa3', lw=1, ls='--', alpha=.45, label='Normal zone')
+    ax.legend(fontsize=8, facecolor='#0a1628', labelcolor='#94a3b8', edgecolor='#1a2744')
+    plt.xticks(rotation=28, ha='right', fontsize=7)
+    plt.tight_layout(pad=1.4); return fig
 
 # ─────────────────────────────────────────────
-# SIDEBAR NAVIGATION
+# SIDEBAR
 # ─────────────────────────────────────────────
 def sidebar():
     with st.sidebar:
-        st.markdown(
-            "<h2 style='font-family:DM Serif Display,serif;font-size:1.5rem;margin-bottom:.25rem'>💊 MedTrack</h2>",
-            unsafe_allow_html=True,
-        )
-        st.markdown(
-            "<p style='font-size:.85rem;opacity:.8;margin-bottom:1.5rem'>Your personal health companion</p>",
-            unsafe_allow_html=True,
-        )
-        st.markdown("---")
-        nav = st.radio(
-            "Navigate",
-            ["🏠  Home", "👤  Profile", "💊  Add Medicine", "🩺  Health Tracker", "📊  Dashboard"],
-            label_visibility="collapsed",
-        )
-        st.markdown("---")
-        st.markdown(
-            "<p style='font-size:.75rem;opacity:.65;text-align:center'>© 2025 MedTrack · Stay Healthy</p>",
-            unsafe_allow_html=True,
-        )
-    return nav
+        st.markdown("""
+        <div style="padding:.5rem 1rem 1.25rem">
+          <div style="display:flex;align-items:center;gap:.65rem;margin-bottom:.4rem">
+            <div style="width:38px;height:38px;
+                        background:linear-gradient(135deg,#00e5ff,#00ffa3);
+                        border-radius:11px;display:flex;align-items:center;
+                        justify-content:center;font-size:1.15rem;flex-shrink:0">💊</div>
+            <div>
+              <div style="font-weight:800;font-size:1.05rem;color:#f0f9ff;letter-spacing:-.01em">MedTrack</div>
+              <div style="font-size:.65rem;color:#00e5ff;letter-spacing:.1em;font-weight:600">PRO</div>
+            </div>
+          </div>
+          <div style="font-size:.76rem;color:#334155;padding-left:.2rem">Your health companion</div>
+        </div>
+        <div style="height:1px;background:rgba(255,255,255,.06);margin:.25rem 1rem .9rem"></div>
+        <div style="font-size:.63rem;font-weight:700;letter-spacing:.14em;color:#1e3a5f;
+                    text-transform:uppercase;padding:.2rem 1rem .45rem">Menu</div>
+        """, unsafe_allow_html=True)
 
+        nav = st.radio("", [
+            "🏠  Home", "👤  Profile",
+            "💊  Medicines", "🩺  Health Tracker", "📊  Dashboard",
+        ], label_visibility="collapsed")
+
+        profile = load_profile()
+        if profile["name"]:
+            st.markdown(f"""
+            <div style="margin:1.25rem 1rem 0;padding:.85rem 1rem;
+                        background:rgba(0,229,255,.05);
+                        border:1px solid rgba(0,229,255,.12);
+                        border-radius:14px">
+              <div style="font-size:.63rem;color:#334155;margin-bottom:.3rem;letter-spacing:.08em">SIGNED IN</div>
+              <div style="font-weight:600;color:#f0f9ff;font-size:.9rem">{profile['name']}</div>
+              <div style="font-size:.72rem;color:#475569;margin-top:.15rem">{profile['age']} yrs · {profile['weight']} kg</div>
+            </div>
+            """, unsafe_allow_html=True)
+
+        st.markdown("""
+        <div style="position:absolute;bottom:1.5rem;left:0;right:0;
+                    text-align:center;font-size:.65rem;color:#1a2744">
+          © 2025 MedTrack Pro
+        </div>""", unsafe_allow_html=True)
+    return nav
 
 # ─────────────────────────────────────────────
 # PAGE: HOME
 # ─────────────────────────────────────────────
 def page_home():
     profile = load_profile()
-    name_disp = profile["name"] if profile["name"] else "Friend"
-
-    st.markdown(
-        f"""
-        <div class="welcome-strip">
-            <h2>👋 Welcome back, {name_disp}!</h2>
-            <p>Track your medicines, monitor your vitals, and stay on top of your health — all in one place.</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    st.markdown('<p class="section-header">📋 Today\'s Snapshot</p>', unsafe_allow_html=True)
-
+    name = profile["name"] if profile["name"] else "Friend"
     meds_df = get_medicines()
     health_df = get_health_records()
     today_str = date.today().strftime("%Y-%m-%d")
-    today_health = health_df[health_df["date"] == today_str] if not health_df.empty else pd.DataFrame()
+    today_h = health_df[health_df["date"] == today_str] if not health_df.empty else pd.DataFrame()
 
-    col1, col2, col3 = st.columns(3)
+    hour = datetime.now().hour
+    greeting = "Good Morning" if hour < 12 else ("Good Afternoon" if hour < 18 else "Good Evening")
+
+    st.markdown(f"""
+    <div class="hero-banner">
+      <div class="hero-eyebrow">● Live Dashboard</div>
+      <div class="hero-title">{greeting},<br><em>{name}</em></div>
+      <div class="hero-sub">Monitor your vitals, track medications, and stay ahead of your health — all from one intelligent dashboard.</div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    # Stat strip
+    hr_v  = int(today_h["heart_rate"].iloc[0])   if not today_h.empty and today_h["heart_rate"].notna().any()  else None
+    sg_v  = today_h["sugar_level"].iloc[0]        if not today_h.empty and today_h["sugar_level"].notna().any() else None
+    bp_v  = today_h["blood_pressure"].iloc[0]     if not today_h.empty                                          else None
+
+    hr_disp = f"{hr_v}" if hr_v else "—"
+    sg_disp = f"{sg_v:.0f}" if sg_v else "—"
+    bp_disp = str(bp_v) if bp_v else "—"
+
+    st.markdown(f"""
+    <div class="stat-strip">
+      <div class="stat-tile sc">
+        <span class="tile-icon">💊</span>
+        <div class="tile-val">{len(meds_df)}</div>
+        <div class="tile-label">Active Medicines</div>
+      </div>
+      <div class="stat-tile sr">
+        <span class="tile-icon">❤️</span>
+        <div class="tile-val">{hr_disp}<span style="font-size:.9rem;font-weight:400"> bpm</span></div>
+        <div class="tile-label">Today's Heart Rate</div>
+      </div>
+      <div class="stat-tile sv">
+        <span class="tile-icon">🩸</span>
+        <div class="tile-val">{sg_disp}<span style="font-size:.85rem;font-weight:400"> mg/dL</span></div>
+        <div class="tile-label">Today's Sugar</div>
+      </div>
+      <div class="stat-tile sm">
+        <span class="tile-icon">🩺</span>
+        <div class="tile-val" style="font-size:{'1.45rem' if bp_v else '1.9rem'}">{bp_disp}</div>
+        <div class="tile-label">Blood Pressure</div>
+      </div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    col1, col2 = st.columns([1.05, 1])
+
     with col1:
-        st.metric("💊 Total Medicines", len(meds_df))
-    with col2:
-        st.metric("📅 Health Records", len(health_df))
-    with col3:
-        hr_val = int(today_health["heart_rate"].iloc[0]) if not today_health.empty and today_health["heart_rate"].notna().any() else "—"
-        st.metric("❤️ Today's Heart Rate", f"{hr_val} BPM" if hr_val != "—" else "—")
-
-    st.markdown("<br>", unsafe_allow_html=True)
-
-    c1, c2 = st.columns(2)
-
-    with c1:
-        st.markdown(
-            """
-            <div class="card">
-                <div class="card-title">💊 Today's Medicines</div>
-            """,
-            unsafe_allow_html=True,
-        )
+        st.markdown('<div class="s-eye">TODAY</div><div class="s-head">Medicine Schedule</div>', unsafe_allow_html=True)
         if meds_df.empty:
-            st.info("No medicines added yet. Go to **Add Medicine** to get started.")
+            st.info("No medicines yet — go to **Medicines** to add your first.")
         else:
             for _, row in meds_df.iterrows():
-                st.markdown(
-                    f"""
-                    <div style="display:flex;justify-content:space-between;align-items:center;
-                                padding:.5rem 0;border-bottom:1px solid #f0fdfa;">
-                        <span style="font-weight:600;color:#0f766e">{row['name']}</span>
-                        <span class="info-pill">{row['dosage']} · {row['time']}</span>
+                st.markdown(f"""
+                <div class="med-row">
+                  <div style="display:flex;align-items:center;gap:.85rem">
+                    <div style="width:38px;height:38px;background:rgba(0,229,255,.09);
+                                border-radius:10px;display:flex;align-items:center;
+                                justify-content:center;font-size:1rem;flex-shrink:0">💊</div>
+                    <div>
+                      <div class="med-name">{row['name']}</div>
+                      <div class="med-sub">{row['dosage']}</div>
                     </div>
-                    """,
-                    unsafe_allow_html=True,
-                )
-        st.markdown("</div>", unsafe_allow_html=True)
+                  </div>
+                  <span class="pill p-c">⏰ {row['time']}</span>
+                </div>
+                """, unsafe_allow_html=True)
 
-    with c2:
-        st.markdown(
-            '<div class="card"><div class="card-title">🩺 Today\'s Vitals</div>',
-            unsafe_allow_html=True,
-        )
-        if today_health.empty:
-            st.info("No vitals logged today. Go to **Health Tracker** to add.")
+    with col2:
+        st.markdown('<div class="s-eye">VITALS</div><div class="s-head">Today\'s Status</div>', unsafe_allow_html=True)
+        if today_h.empty:
+            st.info("No vitals today — visit **Health Tracker** to log.")
         else:
-            row = today_health.iloc[0]
-            st.markdown(
-                f"""
-                <div style="display:grid;gap:.6rem;margin-top:.5rem">
-                    <div class="stat-badge badge-teal">🩺 BP: {row['blood_pressure']}</div><br>
-                    <div class="stat-badge badge-blue">🩸 Sugar: {row['sugar_level']} mg/dL</div><br>
-                    <div class="stat-badge badge-rose">❤️ Heart Rate: {row['heart_rate']} BPM</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-        st.markdown("</div>", unsafe_allow_html=True)
+            r = today_h.iloc[0]
+            # Analyse
+            try:
+                sv = int(str(r['blood_pressure']).split('/')[0])
+                bp_info = ('o-g','✅ Normal','good') if sv<120 else (('o-w','⚠️ Elevated','warn') if sv<130 else ('o-b','❗ High','bad'))
+            except:
+                bp_info = ('o-w','— ?','warn')
+            sg = float(r['sugar_level'] or 0)
+            sg_info = ('o-g','✅ Normal','good') if sg<100 else (('o-w','⚠️ Pre-high','warn') if sg<140 else ('o-b','❗ High','bad'))
+            hv = int(r['heart_rate'] or 0)
+            hr_info = ('o-g','✅ Normal','good') if 60<=hv<=100 else (('o-w','⬇️ Low','warn') if hv<60 else ('o-b','❗ High','bad'))
 
-    # Health tips strip
-    st.markdown("<br>", unsafe_allow_html=True)
-    st.markdown('<p class="section-header">💡 Quick Health Tips</p>', unsafe_allow_html=True)
+            sc1, sc2, sc3 = st.columns(3)
+            for col, icon, lbl, info in [(sc1,'🩺','Blood\nPressure',bp_info),(sc2,'🩸','Sugar\nLevel',sg_info),(sc3,'❤️','Heart\nRate',hr_info)]:
+                status_color = {'good':'#00ffa3','warn':'#ffb300','bad':'#ff4d8d'}[info[2]]
+                with col:
+                    st.markdown(f"""
+                    <div class="glass-card" style="text-align:center;padding:1.2rem .7rem">
+                      <div class="orb {info[0]}">{icon}</div>
+                      <div style="font-size:.76rem;color:#475569;font-weight:600;margin-bottom:.3rem">{lbl.replace(chr(10),' ')}</div>
+                      <div style="font-size:.85rem;font-weight:700;color:{status_color}">{info[1]}</div>
+                    </div>
+                    """, unsafe_allow_html=True)
+
+    # Tips
+    st.markdown('<div class="dvd"></div>', unsafe_allow_html=True)
+    st.markdown('<div class="s-eye">WELLNESS</div><div class="s-head">Daily Health Tips</div>', unsafe_allow_html=True)
     tips = [
-        ("🥤", "Stay Hydrated", "Drink at least 8 glasses of water daily to maintain energy and focus."),
-        ("🚶", "Walk Daily", "Even 30 minutes of walking reduces cardiovascular risk significantly."),
-        ("😴", "Quality Sleep", "Aim for 7–9 hours of sleep; poor sleep elevates blood pressure."),
-        ("🥗", "Eat Smart", "Fill half your plate with vegetables and whole grains every meal."),
+        ("🥤","Stay Hydrated","8+ glasses of water daily keeps energy and focus sharp."),
+        ("🚶","Move Daily","30 min of walking cuts cardiovascular risk significantly."),
+        ("😴","Quality Sleep","7–9 hrs of rest naturally lowers blood pressure."),
+        ("🥗","Eat Smart","Fill half your plate with veggies and whole grains."),
+        ("🧘","Manage Stress","5 min of deep breathing lowers cortisol and heart rate."),
     ]
-    cols = st.columns(4)
-    for col, (icon, title, desc) in zip(cols, tips):
+    cols = st.columns(5)
+    for col, (ic, tt, td) in zip(cols, tips):
         with col:
-            st.markdown(
-                f"""
-                <div class="card" style="border-left-color:#3b82f6;text-align:center;padding:1.2rem">
-                    <div style="font-size:2rem">{icon}</div>
-                    <div style="font-weight:700;color:#1e40af;margin:.4rem 0">{title}</div>
-                    <div style="font-size:.82rem;color:#475569">{desc}</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-
+            st.markdown(f"""
+            <div class="tip-tile">
+              <div class="ti">{ic}</div>
+              <div class="tt">{tt}</div>
+              <div class="td">{td}</div>
+            </div>
+            """, unsafe_allow_html=True)
 
 # ─────────────────────────────────────────────
 # PAGE: PROFILE
 # ─────────────────────────────────────────────
 def page_profile():
-    st.markdown('<p class="hero-title">👤 User Profile</p>', unsafe_allow_html=True)
-    st.markdown('<p class="hero-sub">Update your personal health information below.</p>', unsafe_allow_html=True)
-
+    st.markdown('<div class="s-eye">ACCOUNT</div><div class="s-head">User Profile</div>', unsafe_allow_html=True)
     profile = load_profile()
-
-    with st.form("profile_form"):
-        st.markdown('<div class="card"><div class="card-title">📋 Personal Details</div>', unsafe_allow_html=True)
+    with st.form("pf"):
+        st.markdown('<div class="glass-card ac-cyan"><div class="card-title">📋 Personal Details</div>', unsafe_allow_html=True)
         c1, c2, c3 = st.columns(3)
-        with c1:
-            name = st.text_input("Full Name", value=profile["name"], placeholder="e.g. Jane Doe")
-        with c2:
-            age = st.number_input("Age", min_value=1, max_value=120, value=int(profile["age"]))
-        with c3:
-            weight = st.number_input("Weight (kg)", min_value=1.0, max_value=300.0, value=float(profile["weight"]), step=0.5)
+        with c1: name   = st.text_input("Full Name",    value=profile["name"], placeholder="e.g. Alex Chen")
+        with c2: age    = st.number_input("Age",         1, 120, int(profile["age"]))
+        with c3: weight = st.number_input("Weight (kg)", 1.0, 300.0, float(profile["weight"]), .5)
         st.markdown("</div>", unsafe_allow_html=True)
-
-        submitted = st.form_submit_button("💾 Save Profile")
-        if submitted:
-            if not name.strip():
-                st.error("Please enter your name.")
+        if st.form_submit_button("💾 Save Profile"):
+            if not name.strip(): st.error("Please enter your name.")
             else:
                 save_profile(name.strip(), age, weight)
-                st.success(f"✅ Profile saved! Hello, {name.strip()}!")
+                st.success(f"✅ Profile saved for {name.strip()}!")
 
-    # Display profile summary card if data exists
     if profile["name"]:
-        st.markdown("<br>", unsafe_allow_html=True)
-        st.markdown(
-            f"""
-            <div class="card">
-                <div class="card-title">📊 Your Profile Summary</div>
-                <div style="display:flex;gap:1rem;flex-wrap:wrap">
-                    <span class="info-pill">🙍 {profile['name']}</span>
-                    <span class="info-pill">🎂 {profile['age']} years</span>
-                    <span class="info-pill">⚖️ {profile['weight']} kg</span>
-                </div>
+        bmi = profile['weight'] / (1.7 ** 2)
+        bmi_label = "Underweight" if bmi<18.5 else ("Normal" if bmi<25 else ("Overweight" if bmi<30 else "Obese"))
+        st.markdown(f"""
+        <div class="glass-card ac-mint">
+          <div class="card-title">Your Health Identity</div>
+          <div style="display:flex;align-items:center;gap:1.25rem;flex-wrap:wrap">
+            <div style="width:68px;height:68px;
+                        background:linear-gradient(135deg,rgba(0,229,255,.18),rgba(0,255,163,.18));
+                        border-radius:50%;display:flex;align-items:center;justify-content:center;
+                        font-size:1.7rem;border:2px solid rgba(0,229,255,.28);flex-shrink:0">👤</div>
+            <div>
+              <div style="font-size:1.35rem;font-weight:700;color:#f0f9ff;margin-bottom:.5rem">{profile['name']}</div>
+              <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+                <span class="pill p-c">🎂 {profile['age']} yrs</span>
+                <span class="pill p-m">⚖️ {profile['weight']} kg</span>
+                <span class="pill p-v">📊 BMI {bmi:.1f} · {bmi_label}</span>
+              </div>
             </div>
-            """,
-            unsafe_allow_html=True,
-        )
-
+          </div>
+        </div>
+        """, unsafe_allow_html=True)
 
 # ─────────────────────────────────────────────
-# PAGE: ADD MEDICINE
+# PAGE: MEDICINES
 # ─────────────────────────────────────────────
 def page_medicines():
-    st.markdown('<p class="hero-title">💊 Medicine Reminder</p>', unsafe_allow_html=True)
-    st.markdown('<p class="hero-sub">Manage your daily medications in one place.</p>', unsafe_allow_html=True)
-
-    with st.form("medicine_form", clear_on_submit=True):
-        st.markdown('<div class="card"><div class="card-title">➕ Add New Medicine</div>', unsafe_allow_html=True)
+    st.markdown('<div class="s-eye">MEDICATIONS</div><div class="s-head">Medicine Reminder</div>', unsafe_allow_html=True)
+    with st.form("mf", clear_on_submit=True):
+        st.markdown('<div class="glass-card ac-cyan"><div class="card-title">➕ Add New Medicine</div>', unsafe_allow_html=True)
         c1, c2, c3 = st.columns(3)
-        with c1:
-            med_name = st.text_input("Medicine Name", placeholder="e.g. Paracetamol")
-        with c2:
-            dosage = st.text_input("Dosage", placeholder="e.g. 500mg")
-        with c3:
-            med_time = st.text_input("Time to Take", placeholder="e.g. 08:00 AM")
+        with c1: mn = st.text_input("Medicine Name", placeholder="e.g. Metformin")
+        with c2: ds = st.text_input("Dosage",        placeholder="e.g. 500 mg")
+        with c3: tm = st.text_input("Time",           placeholder="e.g. 08:00 AM")
         st.markdown("</div>", unsafe_allow_html=True)
-
-        submitted = st.form_submit_button("💊 Add Medicine")
-        if submitted:
-            if not med_name.strip() or not dosage.strip() or not med_time.strip():
-                st.error("Please fill in all fields.")
+        if st.form_submit_button("💊 Add Medicine"):
+            if not all([mn.strip(), ds.strip(), tm.strip()]): st.error("Fill in all fields.")
             else:
-                add_medicine(med_name.strip(), dosage.strip(), med_time.strip())
-                st.success(f"✅ {med_name} added successfully!")
-
-    # Display medicine list
-    st.markdown("<br>", unsafe_allow_html=True)
-    st.markdown('<p class="section-header">📋 Your Medicine List</p>', unsafe_allow_html=True)
+                add_medicine(mn.strip(), ds.strip(), tm.strip())
+                st.success(f"✅ {mn} added!")
+                st.rerun()
 
     meds_df = get_medicines()
+    st.markdown('<div class="dvd"></div>', unsafe_allow_html=True)
+    st.markdown('<div class="s-eye">YOUR MEDICATIONS</div><div class="s-head">Medicine List</div>', unsafe_allow_html=True)
+
     if meds_df.empty:
-        st.info("No medicines added yet. Use the form above to add your first medicine.")
+        st.markdown("""
+        <div class="glass-card" style="text-align:center;padding:3rem 2rem">
+          <div style="font-size:3rem;margin-bottom:.75rem">💊</div>
+          <div style="color:#94a3b8;font-size:.95rem">No medicines added yet</div>
+        </div>""", unsafe_allow_html=True)
     else:
-        # Rename columns for display
-        display_df = meds_df[["id", "name", "dosage", "time", "added_on"]].copy()
-        display_df.columns = ["ID", "Medicine", "Dosage", "Time", "Added On"]
-        st.dataframe(display_df, use_container_width=True, hide_index=True)
-
-        st.markdown("<br>", unsafe_allow_html=True)
-        st.markdown('<div class="card"><div class="card-title">🗑️ Delete a Medicine</div>', unsafe_allow_html=True)
-        col1, col2 = st.columns([2, 1])
-        with col1:
-            med_ids = meds_df["id"].tolist()
-            med_labels = [f"ID {row['id']} – {row['name']} ({row['dosage']})" for _, row in meds_df.iterrows()]
-            selected_label = st.selectbox("Select medicine to delete", med_labels)
-        with col2:
-            st.markdown("<br>", unsafe_allow_html=True)
-            if st.button("🗑️ Delete Selected"):
-                idx = med_labels.index(selected_label)
-                delete_medicine(med_ids[idx])
-                st.success("Medicine deleted.")
-                st.rerun()
-        st.markdown("</div>", unsafe_allow_html=True)
-
+        for _, row in meds_df.iterrows():
+            c1, c2 = st.columns([5.5, 1])
+            with c1:
+                st.markdown(f"""
+                <div class="med-row">
+                  <div style="display:flex;align-items:center;gap:.9rem">
+                    <div style="width:40px;height:40px;background:rgba(0,229,255,.09);border-radius:10px;
+                                display:flex;align-items:center;justify-content:center;font-size:1.05rem;flex-shrink:0">💊</div>
+                    <div>
+                      <div class="med-name">{row['name']}</div>
+                      <div class="med-sub">Added {row['added_on']}</div>
+                    </div>
+                  </div>
+                  <div style="display:flex;gap:.45rem;align-items:center">
+                    <span class="pill p-a">📦 {row['dosage']}</span>
+                    <span class="pill p-c">⏰ {row['time']}</span>
+                  </div>
+                </div>
+                """, unsafe_allow_html=True)
+            with c2:
+                if st.button("🗑️", key=f"d{row['id']}", help="Delete"):
+                    delete_medicine(row['id']); st.rerun()
 
 # ─────────────────────────────────────────────
 # PAGE: HEALTH TRACKER
 # ─────────────────────────────────────────────
 def page_health_tracker():
-    st.markdown('<p class="hero-title">🩺 Health Tracker</p>', unsafe_allow_html=True)
-    st.markdown('<p class="hero-sub">Log your daily vitals and keep a close eye on your health trends.</p>', unsafe_allow_html=True)
+    st.markdown('<div class="s-eye">MONITORING</div><div class="s-head">Health Tracker</div>', unsafe_allow_html=True)
 
-    with st.form("health_form", clear_on_submit=True):
-        st.markdown('<div class="card"><div class="card-title">📝 Log Today\'s Vitals</div>', unsafe_allow_html=True)
+    with st.form("hf", clear_on_submit=True):
+        st.markdown('<div class="glass-card ac-mint"><div class="card-title">📝 Log Vitals</div>', unsafe_allow_html=True)
         c1, c2, c3, c4 = st.columns(4)
-        with c1:
-            record_date = st.date_input("Date", value=date.today())
-        with c2:
-            bp = st.text_input("Blood Pressure", placeholder="e.g. 120/80")
-        with c3:
-            sugar = st.number_input("Sugar Level (mg/dL)", min_value=0.0, max_value=800.0, step=1.0, value=100.0)
-        with c4:
-            hr = st.number_input("Heart Rate (BPM)", min_value=0, max_value=250, step=1, value=72)
+        with c1: rd = st.date_input("Date", value=date.today())
+        with c2: bp = st.text_input("Blood Pressure", placeholder="120/80")
+        with c3: sg = st.number_input("Sugar Level (mg/dL)", 0.0, 800.0, 100.0, 1.0)
+        with c4: hr = st.number_input("Heart Rate (BPM)", 0, 250, 72, 1)
         st.markdown("</div>", unsafe_allow_html=True)
-
-        submitted = st.form_submit_button("💾 Save Record")
-        if submitted:
-            if not bp.strip():
-                st.error("Please enter blood pressure (e.g. 120/80).")
+        if st.form_submit_button("💾 Save Vitals"):
+            if not bp.strip(): st.error("Enter blood pressure e.g. 120/80")
             else:
                 try:
-                    sys_val, dia_val = map(int, bp.strip().split("/"))
-                    if not (0 < sys_val < 300 and 0 < dia_val < 200):
-                        raise ValueError
-                    add_health_record(str(record_date), bp.strip(), sugar, int(hr))
-                    st.success(f"✅ Health record saved for {record_date}!")
+                    s, d = map(int, bp.strip().split('/'))
+                    if not (0 < s < 300 and 0 < d < 200): raise ValueError
+                    add_health_record(str(rd), bp.strip(), sg, int(hr))
+                    st.success(f"✅ Vitals saved for {rd}!"); st.rerun()
                 except ValueError:
-                    st.error("Blood pressure must be in the format Systolic/Diastolic (e.g. 120/80).")
-
-    # Latest records
-    st.markdown("<br>", unsafe_allow_html=True)
-    st.markdown('<p class="section-header">📅 Recent Health Records</p>', unsafe_allow_html=True)
+                    st.error("Use Systolic/Diastolic format, e.g. 120/80")
 
     health_df = get_health_records()
-    if health_df.empty:
-        st.info("No records yet. Log your first vitals above.")
-    else:
-        display_df = health_df[["date", "blood_pressure", "sugar_level", "heart_rate"]].copy()
-        display_df.columns = ["Date", "Blood Pressure", "Sugar Level (mg/dL)", "Heart Rate (BPM)"]
-        st.dataframe(display_df.head(10), use_container_width=True, hide_index=True)
+    if health_df.empty: return
 
-        # Status analysis for latest entry
-        latest = health_df.iloc[0]
-        st.markdown("<br>", unsafe_allow_html=True)
-        st.markdown('<div class="card"><div class="card-title">📊 Latest Status Analysis</div>', unsafe_allow_html=True)
+    st.markdown('<div class="dvd"></div>', unsafe_allow_html=True)
+    latest = health_df.iloc[0]
 
-        cc1, cc2, cc3 = st.columns(3)
-        with cc1:
-            try:
-                sys_v, _ = map(int, str(latest["blood_pressure"]).split("/"))
-                if sys_v < 120:
-                    bp_badge, bp_label = "badge-green", "Normal ✅"
-                elif sys_v < 130:
-                    bp_badge, bp_label = "badge-amber", "Elevated ⚠️"
-                else:
-                    bp_badge, bp_label = "badge-rose", "High ❗"
-            except Exception:
-                bp_badge, bp_label = "badge-blue", "Unknown"
-            st.markdown(f'<div class="card" style="text-align:center"><b>Blood Pressure</b><br><br><span class="stat-badge {bp_badge}">{bp_label}</span></div>', unsafe_allow_html=True)
+    st.markdown('<div class="s-eye">ANALYSIS</div><div class="s-head">Latest Status</div>', unsafe_allow_html=True)
 
-        with cc2:
-            sugar_v = float(latest["sugar_level"]) if latest["sugar_level"] else 0
-            if sugar_v < 100:
-                s_badge, s_label = "badge-green", "Normal ✅"
-            elif sugar_v < 140:
-                s_badge, s_label = "badge-amber", "Pre-diabetic ⚠️"
-            else:
-                s_badge, s_label = "badge-rose", "High ❗"
-            st.markdown(f'<div class="card" style="text-align:center"><b>Sugar Level</b><br><br><span class="stat-badge {s_badge}">{s_label}</span></div>', unsafe_allow_html=True)
+    try:
+        sv = int(str(latest['blood_pressure']).split('/')[0])
+        bp_info = ('o-g','✅ Normal','#00ffa3','p-m') if sv<120 else (('o-w','⚠️ Elevated','#ffb300','p-a') if sv<130 else ('o-b','❗ High','#ff4d8d','p-r'))
+    except:
+        bp_info = ('o-w','—','#ffb300','p-a')
+    sg_v = float(latest['sugar_level'] or 0)
+    sg_info = ('o-g','✅ Normal','#00ffa3','p-m') if sg_v<100 else (('o-w','⚠️ Pre-high','#ffb300','p-a') if sg_v<140 else ('o-b','❗ High','#ff4d8d','p-r'))
+    hv = int(latest['heart_rate'] or 0)
+    hr_info = ('o-g','✅ Normal','#00ffa3','p-m') if 60<=hv<=100 else (('o-w','⬇️ Low','#ffb300','p-a') if hv<60 else ('o-b','❗ High','#ff4d8d','p-r'))
 
-        with cc3:
-            hr_v = int(latest["heart_rate"]) if latest["heart_rate"] else 0
-            if 60 <= hr_v <= 100:
-                h_badge, h_label = "badge-green", "Normal ✅"
-            elif hr_v < 60:
-                h_badge, h_label = "badge-blue", "Low ⬇️"
-            else:
-                h_badge, h_label = "badge-rose", "High ❗"
-            st.markdown(f'<div class="card" style="text-align:center"><b>Heart Rate</b><br><br><span class="stat-badge {h_badge}">{h_label}</span></div>', unsafe_allow_html=True)
+    vc1, vc2, vc3 = st.columns(3)
+    for col, icon, lbl, val, info in [
+        (vc1,'🩺','Blood Pressure', latest['blood_pressure'], bp_info),
+        (vc2,'🩸','Sugar Level',    f"{latest['sugar_level']} mg/dL", sg_info),
+        (vc3,'❤️','Heart Rate',     f"{latest['heart_rate']} BPM", hr_info),
+    ]:
+        with col:
+            st.markdown(f"""
+            <div class="glass-card" style="text-align:center">
+              <div class="card-label">{lbl.upper()}</div>
+              <div class="orb {info[0]}" style="margin:0 auto .8rem">{icon}</div>
+              <div style="font-size:1.45rem;font-weight:800;color:#f0f9ff;margin-bottom:.55rem">{val}</div>
+              <span class="pill {info[3]}">{info[1]}</span>
+            </div>
+            """, unsafe_allow_html=True)
 
-        st.markdown("</div>", unsafe_allow_html=True)
-
+    st.markdown('<div class="dvd"></div>', unsafe_allow_html=True)
+    st.markdown('<div class="s-eye">HISTORY</div><div class="s-head">Recent Records</div>', unsafe_allow_html=True)
+    disp = health_df[["date","blood_pressure","sugar_level","heart_rate"]].copy()
+    disp.columns = ["Date","Blood Pressure","Sugar (mg/dL)","Heart Rate (BPM)"]
+    st.dataframe(disp.head(10), use_container_width=True, hide_index=True)
 
 # ─────────────────────────────────────────────
 # PAGE: DASHBOARD
 # ─────────────────────────────────────────────
 def page_dashboard():
-    st.markdown('<p class="hero-title">📊 Health Dashboard</p>', unsafe_allow_html=True)
-    st.markdown('<p class="hero-sub">Visualize your health trends and spot patterns over time.</p>', unsafe_allow_html=True)
-
+    st.markdown('<div class="s-eye">ANALYTICS</div><div class="s-head">Health Dashboard</div>', unsafe_allow_html=True)
     health_df = get_health_records()
-
     if health_df.empty:
-        st.warning("No health records found. Start logging in the **Health Tracker** section!")
+        st.markdown("""
+        <div class="glass-card" style="text-align:center;padding:4rem 2rem">
+          <div style="font-size:3.5rem;margin-bottom:1rem">📊</div>
+          <div style="color:#94a3b8;font-size:1.05rem">No records yet</div>
+          <div style="color:#334155;font-size:.82rem;margin-top:.35rem">Start logging in <b>Health Tracker</b></div>
+        </div>""", unsafe_allow_html=True)
         return
 
-    # Reverse for chronological chart order
     chart_df = health_df.sort_values("date")
+    avg_hr = health_df["heart_rate"].dropna().mean()
+    avg_sg = health_df["sugar_level"].dropna().mean()
+    max_hr = health_df["heart_rate"].dropna().max() if not health_df["heart_rate"].dropna().empty else 0
 
-    # Summary metrics
-    st.markdown('<p class="section-header">📈 Summary Metrics</p>', unsafe_allow_html=True)
     m1, m2, m3, m4 = st.columns(4)
-    with m1:
-        st.metric("📅 Total Records", len(health_df))
-    with m2:
-        avg_hr = health_df["heart_rate"].dropna().mean()
-        st.metric("❤️ Avg Heart Rate", f"{avg_hr:.0f} BPM" if not pd.isna(avg_hr) else "—")
-    with m3:
-        avg_sugar = health_df["sugar_level"].dropna().mean()
-        st.metric("🩸 Avg Sugar Level", f"{avg_sugar:.1f} mg/dL" if not pd.isna(avg_sugar) else "—")
-    with m4:
-        st.metric("🩺 Latest BP", health_df.iloc[0]["blood_pressure"] or "—")
+    with m1: st.metric("📅 Total Records",  len(health_df))
+    with m2: st.metric("❤️ Avg Heart Rate", f"{avg_hr:.0f} BPM" if not pd.isna(avg_hr) else "—")
+    with m3: st.metric("🩸 Avg Sugar",      f"{avg_sg:.1f} mg/dL" if not pd.isna(avg_sg) else "—")
+    with m4: st.metric("🩺 Latest BP",      health_df.iloc[0]["blood_pressure"] or "—")
 
-    # Charts
-    st.markdown("<br>", unsafe_allow_html=True)
-    st.markdown('<p class="section-header">📉 Trend Charts</p>', unsafe_allow_html=True)
+    st.markdown('<div class="dvd"></div>', unsafe_allow_html=True)
+    st.markdown('<div class="s-eye">TRENDS</div><div class="s-head">Vital Sign Charts</div>', unsafe_allow_html=True)
 
     cc1, cc2 = st.columns(2)
     with cc1:
-        st.pyplot(chart_blood_pressure(chart_df))
+        st.markdown('<div class="glass-card" style="padding:.85rem">', unsafe_allow_html=True)
+        st.pyplot(chart_bp(chart_df))
+        st.markdown('</div>', unsafe_allow_html=True)
     with cc2:
+        st.markdown('<div class="glass-card" style="padding:.85rem">', unsafe_allow_html=True)
         st.pyplot(chart_sugar(chart_df))
+        st.markdown('</div>', unsafe_allow_html=True)
 
     st.markdown("<br>", unsafe_allow_html=True)
-    c_hr, c_gap = st.columns([2, 1])
-    with c_hr:
-        st.pyplot(chart_heart_rate(chart_df))
+    cc3, cc4 = st.columns([2, 1])
+    with cc3:
+        st.markdown('<div class="glass-card" style="padding:.85rem">', unsafe_allow_html=True)
+        st.pyplot(chart_hr(chart_df))
+        st.markdown('</div>', unsafe_allow_html=True)
+    with cc4:
+        st.markdown(f"""
+        <div class="glass-card ac-rose">
+          <div class="card-label">HEART RATE SUMMARY</div>
+          <div style="margin-top:1.1rem;display:flex;flex-direction:column;gap:1rem">
+            <div>
+              <div style="color:#334155;font-size:.72rem;margin-bottom:.2rem">Average</div>
+              <div style="font-size:1.85rem;font-weight:800;color:#ff4d8d;line-height:1">{avg_hr:.0f}<span style="font-size:.9rem;font-weight:400;color:#94a3b8"> bpm</span></div>
+            </div>
+            <div style="height:1px;background:rgba(255,255,255,.05)"></div>
+            <div>
+              <div style="color:#334155;font-size:.72rem;margin-bottom:.2rem">Peak</div>
+              <div style="font-size:1.5rem;font-weight:700;color:#f0f9ff;line-height:1">{max_hr:.0f}<span style="font-size:.82rem;font-weight:400;color:#94a3b8"> bpm</span></div>
+            </div>
+            <div style="height:1px;background:rgba(255,255,255,.05)"></div>
+            <div>
+              <div style="color:#334155;font-size:.72rem;margin-bottom:.45rem">Healthy Range</div>
+              <span class="pill p-m">60 – 100 BPM</span>
+            </div>
+          </div>
+        </div>
+        """, unsafe_allow_html=True)
 
-    # Full history table
-    st.markdown("<br>", unsafe_allow_html=True)
-    st.markdown('<p class="section-header">📋 Full Health History</p>', unsafe_allow_html=True)
-    display = health_df[["date", "blood_pressure", "sugar_level", "heart_rate"]].copy()
-    display.columns = ["Date", "Blood Pressure", "Sugar (mg/dL)", "Heart Rate (BPM)"]
-    st.dataframe(display, use_container_width=True, hide_index=True)
-
-    # Download
-    csv_data = display.to_csv(index=False).encode("utf-8")
-    st.download_button(
-        "⬇️ Download CSV",
-        data=csv_data,
-        file_name="health_records.csv",
-        mime="text/csv",
-    )
-
+    st.markdown('<div class="dvd"></div>', unsafe_allow_html=True)
+    st.markdown('<div class="s-eye">DATA</div><div class="s-head">Full Health History</div>', unsafe_allow_html=True)
+    disp = health_df[["date","blood_pressure","sugar_level","heart_rate"]].copy()
+    disp.columns = ["Date","Blood Pressure","Sugar (mg/dL)","Heart Rate (BPM)"]
+    st.dataframe(disp, use_container_width=True, hide_index=True)
+    st.download_button("⬇️ Export CSV", disp.to_csv(index=False).encode(), "health_records.csv", "text/csv")
 
 # ─────────────────────────────────────────────
-# MAIN ENTRY POINT
+# MAIN
 # ─────────────────────────────────────────────
 def main():
     init_db()
     nav = sidebar()
-
-    if nav == "🏠  Home":
-        page_home()
-    elif nav == "👤  Profile":
-        page_profile()
-    elif nav == "💊  Add Medicine":
-        page_medicines()
-    elif nav == "🩺  Health Tracker":
-        page_health_tracker()
-    elif nav == "📊  Dashboard":
-        page_dashboard()
-
+    if   nav == "🏠  Home":            page_home()
+    elif nav == "👤  Profile":         page_profile()
+    elif nav == "💊  Medicines":       page_medicines()
+    elif nav == "🩺  Health Tracker":  page_health_tracker()
+    elif nav == "📊  Dashboard":       page_dashboard()
 
 if __name__ == "__main__":
     main()
